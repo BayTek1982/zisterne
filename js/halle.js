@@ -1,7 +1,7 @@
 // Rohbau der Zisterne: Säulen, Gewölbe, Wände, Boden, Steg, Treppe, Lampen. Die Medusa-Köpfe kommen aus medusa.js.
 import * as THREE from 'three';
-import { M, saeuleX, saeuleZ, WAND_X, WAND_Z, FLAECHEN, UMRISS, ABSATZ_Y, GANG_ENDE, OBEN_Y, bodenhoehe, istMedusa, istTraene, istPfeiler, istVerdeckt, hinterMauer, TRENNMAUER, BLICK_Z, karte, deckenhoehe, zufall } from './masse.js';
-import { LAMPEN, MEDUSA_LICHT, LED_Y } from './lampen.js';
+import { M, saeuleX, saeuleZ, WAND_X, WAND_Z, FLAECHEN, UMRISS, ABSATZ_Y, GANG_ENDE, OBEN_Y, bodenhoehe, istMedusa, istTraene, istPfeiler, istVerdeckt, hinterMauer, TRENNMAUER, BECKEN, karte, deckenhoehe, zufall } from './masse.js';
+import { LAMPEN, MEDUSA_LICHT, STRAHLER, LED_Y } from './lampen.js';
 import { KAPITELL, kapitellForm } from './kapitell.js';
 import { lage, uvFlach, kasten, stein, drehkoerper, stab, verbinden } from './bau.js';
 
@@ -46,7 +46,7 @@ export function halleBauen(bau) {
   const rz = zufall(532), n = { sockelA: [], sockelB: [], schaft: [], rau: [], traene: [], ring: [], kap: KAPITELL.map(() => []) }, f = { sockelA: [], sockelB: [], schaft: [], rau: [], traene: [], kap: KAPITELL.map(() => []) };
   // Verziert oder schlicht nach dem Plan im PDF (KARTE in masse.js); welche elf davon halb fertig sind (S. 54), ist gelost
   const rk = zufall(1893), sorte = Array(M.quer * M.laengs).fill(2), frei = sorte.map((_, k) => k).filter(k => { const i = Math.floor(k / M.laengs), j = k % M.laengs; return karte(i, j) === 'k' && !istTraene(i, j) && !istMedusa(i, j); }); for (let k = frei.length - 1; k > 0; k--) { const q = Math.floor(rk() * (k + 1)); [frei[k], frei[q]] = [frei[q], frei[k]]; }
-  frei.forEach((k, n) => { sorte[k] = n < 11 ? 1 : 0; }); const rr = zufall(77); sorte.forEach((v, k) => { if (v === 2 && rk() < 0.5) sorte[k] = 3; });
+  frei.forEach((k, n) => { sorte[k] = n < 11 ? 1 : 0; }); for (const q of M.medusa) if (karte(q.i, q.j) === 'k') sorte[q.i * M.laengs + q.j] = 0; const rr = zufall(77); sorte.forEach((v, k) => { if (v === 2 && rk() < 0.5) sorte[k] = 3; });
   const steine = [[0.98, 0.92, 0.82], [0.92, 0.9, 0.87], [1.02, 0.92, 0.78], [0.8, 0.77, 0.74], [0.95, 0.82, 0.72]], ton = () => { const s = steine[Math.floor(rz() * steine.length)], h = 0.88 + rz() * 0.22; return s.map(v => v * h); };
   for (let i = 0; i < M.quer; i++) for (let j = 0; j < M.laengs; j++) {
     const x = saeuleX(i), z = saeuleZ(j), m = istMedusa(i, j), d = rz() * 6.28, tr = istTraene(i, j), k = sorte[i * M.laengs + j], a = !tr && (m || rz() < 0.55), farbe = ton(), beton = karte(i, j) === 'b', dick = m ? 0.95 : tr ? 1 : (0.93 + rz() * 0.13) * (beton ? 1.16 : 1), rau = !m && !beton && rr() < 0.27;
@@ -105,24 +105,33 @@ export function halleBauen(bau) {
   for (const g of FLAECHEN) if (g.name === 'Steg') { const lz = g.z1 - g.z0 > g.x1 - g.x0, a0 = lz ? g.z0 : g.x0, a1 = lz ? g.z1 : g.x1; for (let a = a0 + 0.4; a < a1; a += 2.4) for (const o of [0.25, 0.75]) { const c = lz ? g.x0 + (g.x1 - g.x0) * o : g.z0 + (g.z1 - g.z0) * o; bau.dazu('stahl', lz ? kasten(c, Y / 2 - D / 2, a, 0.08, Y - D, 0.08) : kasten(a, Y / 2 - D / 2, c, 0.08, Y - D, 0.08)); } }
   const gh = M.steg.gelaender;
   for (const u of UMRISS) {
+    if (u.art === 'Kante') {   // Becken und Wandseite: Stahlträger mit kleinem Rand, kein Geländer
+      const Q = (t, h) => [u.x0 + (u.x1 - u.x0) * t - u.nx * 0.01, Y + h, u.z0 + (u.z1 - u.z0) * t - u.nz * 0.01]; bau.dazu('stahl', stab(Q(0, -0.09), Q(1, -0.09), 0.05, 0.2)); continue;
+    }
     if (u.art !== 'Geländer') continue;
     const l = Math.hypot(u.x1 - u.x0, u.z1 - u.z0), P = (t, h, ein = 0.05) => { const X = u.x0 + (u.x1 - u.x0) * t + u.nx * ein, Z = u.z0 + (u.z1 - u.z0) * t + u.nz * ein, i = 1e-4; return [X, bodenhoehe(Math.min(Math.max(X, Math.min(u.x0, u.x1) + (u.nz ? i : -9)), Math.max(u.x0, u.x1) - (u.nz ? i : -9)), Z) + h, Z]; };
     const lauf = T.stufen / 2 * T.tritt, halt = [0, 1]; if (u.nz && u.z0 >= T.z0 - 0.01 && u.x1 <= T.unten + 0.01) for (const k of [T.oben, T.oben + lauf, T.unten - lauf]) if (k > u.x0 && k < u.x1) halt.push((k - u.x0) / l);
-    const vorn = u.nz && Math.abs(u.z0 - BLICK_Z) < 0.01, blick = [saeuleX(M.medusa[0].i) - 1.6, saeuleX(M.medusa[1].i) + 1.6]; if (vorn) for (const k of blick) if (k > u.x0 && k < u.x1) halt.push((k - u.x0) / l);   // vor den Medusa-Köpfen freie Sicht: nur Handlauf und Fußstange
     halt.sort((a, b) => a - b);
     const treppe = u.x1 <= T.unten + 0.01 && u.z0 >= T.z0 - 0.01;
     for (let k = 0; k < halt.length - 1; k++) {
-      const t0 = halt[k], t1 = halt[k + 1], mx = u.x0 + (u.x1 - u.x0) * (t0 + t1) / 2, frei = vorn && mx > blick[0] && mx < blick[1], felder = frei ? 3 : Math.max(1, Math.round((t1 - t0) * l / 1.6));
-      for (const h of frei ? [gh, 0.12] : [gh, 0.72, 0.42, 0.12]) bau.dazu('stahl', stab(P(t0, h), P(t1, h), h === gh ? 0.05 : 0.018, h === gh ? 0.03 : 0.018));
+      const t0 = halt[k], t1 = halt[k + 1], felder = Math.max(1, Math.round((t1 - t0) * l / 1.6));
+      for (const h of [gh, 0.72, 0.42, 0.12]) bau.dazu('stahl', stab(P(t0, h), P(t1, h), h === gh ? 0.05 : 0.018, h === gh ? 0.03 : 0.018));
       bau.dazu('led', stab(P(t0, LED_Y, 0.068), P(t1, LED_Y, 0.068), 0.014, 0.012));   // Lichtleiste am Fuß des Geländers (PDF S. 131)
       if (!treppe) bau.dazu('stahl', stab(P(t0, -0.12, -0.02), P(t1, -0.12, -0.02), 0.05, 0.22));
       for (let i = 0; i <= felder; i++) { const t = t0 + (t1 - t0) * i / felder, a = P(t, -0.05), b = P(t, gh); bau.dazu('stahl', stab(a, b, u.nx ? 0.014 : 0.05, u.nx ? 0.05 : 0.014)); }
     }
   }
 
+  // ---- Strahler über dem Medusa-Becken: hängen an den Zugstangen
+  { const hoch = new THREE.Vector3(0, -1, 0), a = new THREE.Vector3(), l = STRAHLER.map(s => new THREE.Matrix4().compose(new THREE.Vector3(...s.ort), new THREE.Quaternion().setFromUnitVectors(hoch, a.set(...s.achse)), new THREE.Vector3(1, 1, 1)));
+    bau.viele('strahler', 'eisen', verbinden([new THREE.CylinderGeometry(0.05, 0.075, 0.2, 14, 1, true).translate(0, 0.02, 0), new THREE.CylinderGeometry(0.05, 0.05, 0.01, 14).translate(0, 0.12, 0)]), l); bau.viele('strahlerglas', 'strahlerglas', new THREE.CylinderGeometry(0.066, 0.066, 0.01, 14).translate(0, -0.07, 0), l);
+    bau.viele('strahlerhalter', 'eisen', kasten(0, 0.1, 0, 0.02, 0.2, 0.02), STRAHLER.map(s => lage(s.ort[0], s.ort[1] + 0.04, s.ort[2]))); }
+  // ---- Münzen auf dem Grund des Beckens (B: Tekins Fotos)
+  { const zm2 = zufall(2024), o = [], f2 = []; while (o.length < 420) { const x = BECKEN.x0 + zm2() * (BECKEN.x1 - BECKEN.x0), z = BECKEN.z0 + zm2() * (BECKEN.z1 - BECKEN.z0); if (M.medusa.some(m => Math.max(Math.abs(x - saeuleX(m.i)), Math.abs(z - saeuleZ(m.j))) < 1.15) || zm2() > 0.35 + 0.65 * Math.exp(-Math.min(...M.medusa.map(m => Math.hypot(x - saeuleX(m.i), z - saeuleZ(m.j)) - 1.3)))) continue; const r = 0.009 + zm2() * 0.0045; o.push(lage(x, 0.004, z, zm2() * 6, r, 1, r)); f2.push([[1, 0.95, 0.85], [1, 0.8, 0.5], [0.8, 0.5, 0.33]][Math.floor(zm2() * 2.5)]); }
+    bau.viele('muenze', 'muenze', new THREE.CylinderGeometry(1, 1, 0.003, 10), o, f2); }
+
   // ---- Lampen im Wasser und auf den Kapitellen
   for (const [name, l] of Object.entries(LAMPEN)) { const o = []; for (let i = 0; i < M.quer; i++) for (let j = 0; j < M.laengs; j++) if (!istVerdeckt(i, j) && (name === 'unten' || !istPfeiler(i, j))) for (const s of [-1, 1]) { const ab = name === 'unten' && istMedusa(i, j) ? MEDUSA_LICHT.ab : l.ab; o.push(lage(saeuleX(i) + s * ab, l.y - 0.045, saeuleZ(j) + s * ab)); }
-    if (name === 'unten') for (const m of M.medusa) for (const s of [-1, 1]) o.push(lage(saeuleX(m.i) + s * MEDUSA_LICHT.x, MEDUSA_LICHT.y - 0.045, saeuleZ(m.j) + MEDUSA_LICHT.z));
     bau.viele('lampe-' + name, 'lampe', verbinden([new THREE.CylinderGeometry(0.046, 0.045, 0.07, 12), new THREE.LatheGeometry([[0.05, -0.04], [0.064, -0.035], [0.068, 0.036], [0.062, 0.047], [0.05, 0.047], [0.046, 0.03]].map(p => new THREE.Vector2(...p)), 10)]), o);   // Glas im Metallring
     if (name === 'oben') bau.viele('halter', 'eisen', stab([-0.27, 0, -0.27], [0, 0, 0], 0.03, 0.02), o.map((q, i) => new THREE.Matrix4().copy(q).multiply(lage(0, -0.03, 0, i % 2 ? 0 : Math.PI)))); }
 }

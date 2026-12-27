@@ -2,10 +2,13 @@
 // Oberflächen: eigene Kacheln aus werkzeug/texturen.py, dazu Nässe, Kalk, Wasserränder und Grün.
 import * as THREE from 'three';
 import { Fn, If, vec2, vec3, float, positionWorld, normalWorld, cameraPosition, uv, floor, fract, clamp, dot, cross, max, min, mix, smoothstep, pow, abs, sign, uniform, length, step, select, texture, texture3D, varying, instanceIndex, hash, positionGeometry, time } from 'three/tsl';
-import { M, saeuleX, saeuleZ, WAND_X, WAND_Z, OBEN_Y, GANG_ENDE, STEG_TEILE, istVerdeckt } from './masse.js';
-import { LAMPEN, MEDUSA_LICHT as ML, LED_Y, WEICH, SCHATTEN_R, GITTER, FENSTER, RAND } from './lampen.js';
+import { M, saeuleX, saeuleZ, WAND_X, WAND_Z, OBEN_Y, GANG_ENDE, STEG_TEILE, RUNDGANG, istVerdeckt } from './masse.js';
+import { LAMPEN, MEDUSA_LICHT as ML, STRAHLER, LED_Y, WEICH, SCHATTEN_R, GITTER, FENSTER, RAND } from './lampen.js';
 
-export const L = { unten: uniform(new THREE.Color(1, 0.76, 0.48).multiplyScalar(2.5)), oben: uniform(new THREE.Color(1, 0.79, 0.56).multiplyScalar(1.37)), medusa: uniform(new THREE.Color(1, 0.84, 0.64).multiplyScalar(0.42)), flimmern: uniform(1), led: uniform(new THREE.Color(1, 0.82, 0.6).multiplyScalar(0.22)), indirekt: uniform(0.58), rand: uniform(1), stegschatten: uniform(1), grund: uniform(0.004) };
+export const L = { unten: uniform(new THREE.Color(1, 0.76, 0.48).multiplyScalar(2.5)), oben: uniform(new THREE.Color(1, 0.79, 0.56).multiplyScalar(1.37)), medusa: uniform(new THREE.Color(1, 0.86, 0.68).multiplyScalar(14)), flimmern: uniform(1), led: uniform(new THREE.Color(1, 0.82, 0.6).multiplyScalar(0.22)), indirekt: uniform(0.58), rand: uniform(1), stegschatten: uniform(1), grund: uniform(0.004) };
+// Zwei Lichtstimmungen: warm (wie im Zielbild) und türkis (wie auf Tekins Fotos von 2024)
+const WARM = ['unten', 'oben', 'led'].map(n => [n, L[n].value.clone()]), TUERKIS = { unten: new THREE.Color(0.06, 0.7, 0.8).multiplyScalar(1.25), oben: new THREE.Color(0.75, 0.85, 1).multiplyScalar(0.3), led: new THREE.Color(1, 0.86, 0.7).multiplyScalar(0.1) };
+export function lichtStimmung(tuerkis) { for (const [n, f] of WARM) L[n].value.copy(tuerkis ? TUERKIS[n] : f); }
 const A = M.abstand, x0 = saeuleX(0), z0 = saeuleZ(0);
 
 export async function lichtLaden() {
@@ -74,13 +77,27 @@ export function stoffeBauen(gitter, T) {
         }
       }
     };
-    if (kopf) lampen(LAMPEN.unten, L.unten, true); else If(p.z.lessThan(saeuleZ(1)).and(p.x.lessThan(saeuleX(3))), () => lampen(LAMPEN.unten, L.unten, true)).Else(() => lampen(LAMPEN.unten, L.unten, false)); If(p.y.greaterThan(LAMPEN.oben.y), () => lampen(LAMPEN.oben, L.oben, false));
+    if (kopf) lampen(LAMPEN.unten, L.unten, true); else If(p.z.lessThan(saeuleZ(1)).and(p.x.lessThan(saeuleX(5))), () => lampen(LAMPEN.unten, L.unten, true)).Else(() => lampen(LAMPEN.unten, L.unten, false)); If(p.y.greaterThan(LAMPEN.oben.y), () => lampen(LAMPEN.oben, L.oben, false));
     const t = M.treppe.gang, d = vec3((t.x0 + t.x1) / 2, OBEN_Y + 2.1, GANG_ENDE - 0.5).sub(p), q = dot(d, d);   // Lampe im Treppengang
     s.addAssign(vec3(1, 0.74, 0.46).mul(max(dot(n, d.div(q.sqrt())), 0)).mul(1.1).div(q.add(0.6)).mul(smoothstep(WAND_Z - 0.3, WAND_Z + 0.1, p.z)));
-    if (kopf) for (const m of M.medusa) for (const v of [-1, 1]) {   // zwei Lampen im Wasser vor jedem Gesicht
-      const o = [saeuleX(m.i) + v * ML.x, ML.y, saeuleZ(m.j) + ML.z], z = [saeuleX(m.i) + ML.ziel[0], ML.ziel[1], saeuleZ(m.j) + ML.ziel[2]], a = z.map((k, i) => k - o[i]), l = Math.hypot(...a), d = vec3(...o).sub(p).toVar(), q = dot(d, d).toVar(), r = d.div(q.sqrt()).toVar();
-      const e = smoothstep(0.35, 0.95, dot(r, vec3(...a.map(k => -k / l)))).div(q.add(0.12)).mul(smoothstep(3.2, 2, q.sqrt())), gl = pow(max(dot(n, r.add(blick).normalize()), 0), 40).mul(glanz).mul(1.6); s.addAssign(L.medusa.mul(e).mul(max(dot(n, r), 0)).mul(gl.add(1)));
-    }
+    // Strahler über dem Becken; Schatten von Block, Aufsatz und Säule
+    If(p.x.lessThan(1).and(p.z.lessThan(-56)), () => {
+      for (const L0 of STRAHLER) {
+        const d = vec3(...L0.ort).sub(p).toVar(), q = dot(d, d).toVar(), r = d.div(q.sqrt()).toVar(), e = smoothstep(0.84, 0.955, dot(r, vec3(...L0.achse)).negate()).mul(L0.k).div(q.add(0.3)).toVar(), nl = max(dot(n, r), 0).toVar();
+        If(e.mul(nl).greaterThan(0.00005), () => {
+          const sch = float(1).toVar(), dx = d.xz, dd = dot(dx, dx).add(1e-6);
+          for (const m of M.medusa) {
+            const o = vec2(saeuleX(m.i), saeuleZ(m.j)).sub(p.xz), t = clamp(dot(o, dx).div(dd), 0, 1).toVar(), ab = length(dx.mul(t).sub(o)), y = p.y.add(d.y.mul(t)), R = mix(float(0.36), float(0.6), step(y, 2.6)), w = t.mul(0.05).add(0.02);
+            if (kopf) { sch.mulAssign(mix(1, smoothstep(R.sub(w), R.add(w), ab), step(0.75, length(o)).mul(step(p.y, 1.42)))); continue; }   // auf dem Kopf selbst nur der Schatten des Aufsatzes
+            sch.mulAssign(smoothstep(R.sub(w), R.add(w), ab));
+            const ba = abs(dx).max(1e-4).mul(sign(dx).add(0.001).sign()), k1 = o.sub(0.97).div(ba), k2 = o.add(0.97).div(ba), von = max(max(min(k1.x, k2.x), min(k1.y, k2.y)), 0), bis = min(min(max(k1.x, k2.x), max(k1.y, k2.y)), float(1.38).sub(p.y).div(d.y.max(0.01)));
+            sch.mulAssign(smoothstep(0.03, -0.004, bis.sub(von)));
+          }
+          const gl = pow(max(dot(n, r.add(blick).normalize()), 0), 40).mul(glanz).mul(1.2); s.addAssign(L.medusa.mul(e).mul(nl).mul(sch).mul(gl.add(1)));
+        });
+      }
+      const mitte = p.sub(vec3(-9.6, 0.6, -64.8)).div(vec3(6.5, 5, 4.5)); s.addAssign(L.medusa.mul(0.0014).mul(max(dot(mitte, mitte).oneMinus(), 0)));   // was der helle Boden zurückwirft, geschätzt
+    });
     return s;
   }), licht = lichtArt(false), lichtKopf = lichtArt(true);
   const lies = (n, p) => { const q = p.div(GROESSE[n]), a = texture(T[n + '-f'], q).rgb.toVar(), b = texture(T[n + '-n'], q).toVar(); return { f: a, n: b.xy.mul(2).sub(1), rauh: b.z, h: b.w }; }, fleck = p => texture(T.fleck, p).toVar();
@@ -110,12 +127,12 @@ export function stoffeBauen(gitter, T) {
     neu('mauer', mix(z.f.mul(ton(0.95, 0.84, 0.76)).mul(mix(0.75, 1.15, a.w)), s.f.mul(ton(0.72, 0.64, 0.55)), band).mul(mix(1, 0.6, kante)).mul(kalk.mul(0.35).add(1)), { xy: mix(z.n.mul(1.6), s.n, band), rand: a.y, kalk: 0.4, wellen: true });
   }
   {   // Außenwand: bis zum Bogenanfang verputzt, stellenweise abgeplatzt, darüber Ziegel
-    const p = lies('putz', U), z = lies('ziegel', U), a = fleck(U.div(11.3)), b = fleck(U.div(2.7)), s = a.x.mul(0.6).add(b.x.mul(0.4)).add(stufe(M.kaempfer - 0.5, M.kaempfer + 0.1, P.y).mul(0.6)).toVar(), frei = stufe(0.655, 0.668, s), kante = stufe(0.632, 0.655, s).mul(stufe(0.69, 0.668, s)), lauf = fleck(vec2(U.x.div(6.1), U.y.div(9))).z;
+    const p = lies('putz', U), z = lies('ziegel', U), a = fleck(U.div(11.3)), b = fleck(U.div(2.7)), s = a.x.mul(0.6).add(b.x.mul(0.4)).add(stufe(M.kaempfer - 0.5, M.kaempfer + 0.1, P.y).mul(0.6)).add(stufe(3, -2, P.x).mul(stufe(-58, -61, P.z)).mul(0.5)).toVar(), frei = stufe(0.655, 0.668, s), kante = stufe(0.632, 0.655, s).mul(stufe(0.69, 0.668, s)), lauf = fleck(vec2(U.x.div(6.1), U.y.div(9))).z;
     let f = p.f.mul(mix(0.68, 1.18, a.w)).mul(mix(1, 0.74, stufe(0.55, 0.85, lauf))); f = mix(f, z.f.mul(0.9), frei).mul(mix(1, 0.8, kante)); neu('wand', f, { xy: mix(p.n, z.n, frei), glanz: stufe(0.5, 0.8, lauf).mul(0.7), rand: b.x, kalk: 0.5 });
   }
   {   // Trennmauer: Bruchstein mit dunklen Fugen, stellenweise alter Mörtel darüber
-    const s = lies('bruchstein', U), z = lies('putz', U), a = fleck(U.div(8.7).add(0.21)), b = fleck(U.div(2.3)), t = a.x.mul(0.55).add(b.x.mul(0.45)), putz = stufe(0.58, 0.70, t).mul(0.7), lauf = fleck(vec2(U.x.div(5.3), U.y.div(9))).z;
-    neu('bruchstein', mix(s.f.mul(mix(0.75, 1.2, a.w)), dot(z.f, vec3(0.4, 0.4, 0.2)).mul(ton(1, 0.88, 0.7)), putz).mul(mix(1, 0.62, stufe(0.5, 0.8, lauf))), { xy: mix(s.n.mul(mix(0.6, 1.15, b.w)), z.n, putz), glanz: stufe(0.5, 0.8, lauf).mul(0.6), rand: b.x, kalk: 0.5 });
+    const s = lies('bruchstein', U), z = lies('putz', U), a = fleck(U.div(8.7).add(0.21)), b = fleck(U.div(2.3)), t = a.x.mul(0.55).add(b.x.mul(0.45)), hier = stufe(-50, -54, P.z).toVar(), rand0 = b.x.sub(0.5).mul(0.7).add(6.15), oben = stufe(rand0, rand0.add(0.06), P.y).mul(hier), glatt = hier.mul(oben.oneMinus()), putz = max(stufe(0.58, 0.70, t).mul(0.7), glatt), lauf = fleck(vec2(U.x.div(5.3), U.y.div(9))).z;
+    neu('bruchstein', mix(s.f.mul(mix(0.75, 1.2, a.w)), dot(z.f, vec3(0.4, 0.4, 0.2)).mul(mix(ton(1, 0.88, 0.7), ton(1.05, 0.98, 0.84).mul(mix(0.75, 1.15, a.w)), hier)), putz).mul(mix(1, 0.4, oben)).mul(mix(1, 1.25, glatt)).mul(mix(1, 0.72, hier.mul(stufe(1.75, 1.6, P.y.add(b.w.mul(0.5)))))).mul(mix(1, mix(0.62, 0.85, hier), stufe(0.5, 0.8, lauf))), { xy: mix(s.n.mul(mix(0.6, 1.15, b.w)), z.n, putz), glanz: stufe(0.5, 0.8, lauf).mul(0.6), rand: b.x, kalk: 0.5 });
   }
   const bildhauer = (n, q) => { const b = texture(T[n], q).toVar(); return { n: b.xy.mul(2).sub(1).mul(3), tief: b.z, licht: b.w }; };   // Relief aus werkzeug/kapitelle.py: Neigung, Offenheit, Licht von unten
   // Lichtleiste am Treppengeländer: eine Linie an der offenen Seite
@@ -135,18 +152,21 @@ export function stoffeBauen(gitter, T) {
   marmor('saeule', vec2(U.x, P.y).add(versatz), { hoch: true }); marmor('saeulerau', vec2(U.x, P.y).add(versatz), { hoch: true, rau: true }); marmor('marmor', U.add(versatz)); marmor('kapitell', vec2(U.x.mul(0.6), U.y.mul(4.4)).add(versatz), { seite: true, relief: bildhauer('kapitell-n', U) });
   marmor('traene', vec2(U.x, P.y), { relief: bildhauer('traene-n', vec2(U.x.div(0.6), P.y.div(0.42))), traene: [0.6, 1.95] }); marmor('stufe', U.mul(1.3).add(1.1), { staerke: 0.8 });
   for (const m of M.medusa) {   // echte Scans: Farbe und Relief aus dem Scan, feine Körnung vom Marmor
-    const c = texture(T['medusa-' + m.datei + '-f'], U).rgb.toVar(), N = texture(T['medusa-' + m.datei + '-n'], U).rgb.mul(2).sub(1).normalize().toVar(), u = U.mul(5.2), k = lies('marmor', u), a = fleck(vec2(P.x.add(P.z), P.y).div(2.9)), gruen = stufe(0.42, 0.7, a.w).mul(stufe(1.3, 0.35, P.y));
-    neu('medusa-' + m.datei, mix(c.mul(mix(0.82, 1.12, k.h)), ton(0.17, 0.2, 0.07), gruen.mul(0.45)), { u, xy: k.n.mul(0.45), N, L: lichtKopf, glanz: k.rauh.oneMinus().mul(0.5), rand: a.y, kalk: 0.4, wellen: true });
+    const c = texture(T['medusa-' + m.datei + '-f'], U).rgb.toVar(), N0 = texture(T['medusa-' + m.datei + '-n'], U).rgb.mul(2).sub(1).normalize().toVar(), [cd, sd0] = [Math.cos(m.dreh), Math.sin(m.dreh)], N = vec3(N0.x.mul(cd).add(N0.z.mul(sd0)), N0.y, N0.z.mul(cd).sub(N0.x.mul(sd0))).toVar(), u = U.mul(5.2), k = lies('marmor', u), a = fleck(vec2(P.x.add(P.z), P.y).div(2.9)), gruen = stufe(0.42, 0.7, a.w).mul(stufe(1.3, 0.35, P.y));
+    neu('medusa-' + m.datei, mix(c.mul(ton(0.95, 0.88, 0.8)).mul(mix(0.78, 1.12, k.h)), ton(0.17, 0.2, 0.07), gruen.mul(0.45)), { u, xy: k.n.mul(0.45), N, L: lichtKopf, glanz: k.rauh.oneMinus().mul(0.5), rand: a.y, kalk: 0.4, wellen: true });
   }
-  { const b = lies('boden', U), schlamm = stufe(0.5, 0.75, gross.w); neu('boden', mix(b.f.mul(mix(0.75, 1.25, gross.x)).mul(1.1), ton(0.20, 0.15, 0.09), schlamm.mul(0.55)), { xy: b.n.mul(schlamm.mul(0.5).oneMinus()) }); }
-  { const r = fleck(P.xz.add(P.y).div(0.9)), q = fleck(P.xz.div(3.7)), fuge = min(abs(fract(P.x.div(1.2)).sub(0.5)), abs(fract(P.z.div(1.2)).sub(0.5))).mul(1.2), riffel = abs(fract(P.x.add(P.z).div(0.05)).sub(0.5)).mul(abs(fract(P.x.sub(P.z).div(0.05)).sub(0.5))), nah = stufe(9, 2, length(cameraPosition.sub(P)));
+  { const b = lies('boden', U), schlamm = stufe(0.5, 0.75, gross.w); neu('boden', mix(b.f.mul(mix(0.75, 1.25, gross.x)).mul(1.1), ton(0.20, 0.15, 0.09), schlamm.mul(0.55)).mul(mix(1, 1.9, smoothstep(3, -3, P.x).mul(smoothstep(-60, -63, P.z)))), { xy: b.n.mul(schlamm.mul(0.5).oneMinus()) }); }
+  { const r = fleck(P.xz.add(P.y).div(0.9)), q = fleck(P.xz.div(3.7)), fuge = min(abs(fract(P.x.div(1.2)).sub(0.5)), abs(fract(P.z.div(1.2)).sub(0.5))).mul(1.2);
     // Licht der Leiste: zwei leuchtende Linien an den Rändern, je weiter weg, desto flacher trifft es auf
     const ab = steg(P.xz).negate().max(0.02), linie = d => float(LED_Y).div(d.mul(d).add(LED_Y * LED_Y + 0.02)), leiste = vec3(L.led).mul(linie(ab.sub(0.07).abs()).add(linie(ab.sub(2.33)))), boden = leiste.mul(stufe(0.5, 0.9, normalWorld.y)).mul(stufe(M.steg.y - 0.03, M.steg.y - 0.01, P.y));
     const amGelaender = vec3(L.led).mul(1.6).mul(stufe(M.steg.y - 0.02, M.steg.y + 0.02, P.y)).div(P.y.sub(M.steg.y + LED_Y).abs().mul(9).add(1)).mul(stufe(M.steg.y + 1.2, M.steg.y + 0.9, P.y));
-    neu('rost', ton(0.15, 0.145, 0.14).mul(mix(0.65, 1.25, q.x)).mul(mix(0.85, 1.15, r.y)).mul(mix(1, 0.45, stufe(0.008, 0.003, fuge))).mul(mix(1, riffel.mul(3).add(0.8), nah.mul(0.7))), { glanz: q.w.mul(1.2), plus: boden });
+    // Gitterrost: helle Stege, dunkle Löcher, Rahmen je 1,20 x 0,60 m (B: Tekins Fotos); weit weg nur noch der Mittelwert
+    const fern = length(P.xz.dFdx()).max(length(P.xz.dFdy())), netz = v => stufe(fern.mul(0.8).add(0.0035), float(0.0025), abs(fract(v.div(0.034)).sub(0.5)).mul(0.034)), masche = max(netz(P.x), netz(P.z)), sicht = stufe(0.02, 0.004, fern), linieB = (v, s) => stufe(fern.add(0.02), fern.negate().add(0.016), abs(fract(v.div(s)).sub(0.5)).mul(s)), rahmen = max(linieB(P.x, 1.2), linieB(P.z, 0.6)), gitterrost = mix(float(0.72), mix(0.1, 1.4, masche), sicht), amBecken = stufe(RUNDGANG.x0 - 1, RUNDGANG.x0, P.x).mul(stufe(RUNDGANG.x1 + 2, RUNDGANG.x1, P.x)).mul(stufe(-62, -62.8, P.z));
+    neu('rost', ton(0.23, 0.225, 0.215).mul(mix(0.75, 1.2, q.x)).mul(mix(0.85, 1.15, r.y)).mul(mix(gitterrost, float(1.15), rahmen)).mul(mix(1, 0.5, stufe(0.005, 0.002, fuge))), { glanz: q.w.mul(1.2).add(0.4), plus: boden.mul(amBecken.mul(0.8).oneMinus()) });
     neu('stahl', ton(0.07, 0.07, 0.075).mul(mix(0.7, 1.3, r.x)), { glanz: 1, plus: amGelaender }); neu('eisen', mix(ton(0.10, 0.09, 0.085), ton(0.2, 0.085, 0.035), stufe(0.45, 0.65, r.x)).mul(mix(0.7, 1.3, r.y)), { glanz: 0.35 }); neu('edelstahl', ton(0.3, 0.29, 0.275).mul(mix(0.75, 1.1, r.x)), { glanz: 2 }); neu('rostband', mix(ton(0.21, 0.115, 0.055), ton(0.12, 0.075, 0.045), stufe(0.35, 0.65, r.x)).mul(mix(0.75, 1.25, r.y))); const tx = P.x.div(0.145), ty = P.y.sub(OBEN_Y), brett = floor(tx), spalt = stufe(0.05, 0.02, abs(fract(tx).sub(0.5)).sub(0.5).abs()), maser = fleck(vec2(P.x.div(0.16).add(brett.mul(0.37)), P.y.div(2.6).add(brett.mul(0.61)))), band = stufe(0.045, 0.04, abs(ty.sub(0.45))).add(stufe(0.045, 0.04, abs(ty.sub(1.75))));   // Bretter mit zwei Eisenbändern
     neu('tuer', mix(ton(0.17, 0.11, 0.07).mul(mix(0.55, 1.4, maser.z)).mul(hash(brett.add(90)).mul(0.4).add(0.8)).mul(mix(1, 0.15, spalt)), ton(0.05, 0.047, 0.045).mul(mix(0.7, 1.3, r.x)), band.min(1)), { glanz: band.mul(0.8) }); }
   S.led = new THREE.MeshBasicNodeMaterial(); S.led.colorNode = vec3(L.led).mul(1.5);
+  neu('muenze', ton(0.62, 0.56, 0.44), { glanz: 3 }); S.strahlerglas = new THREE.MeshBasicNodeMaterial(); S.strahlerglas.colorNode = vec3(L.medusa).mul(0.55);
   S.lampe = new THREE.MeshBasicNodeMaterial(); S.lampe.colorNode = mix(vec3(0.05, 0.042, 0.033).mul(normalWorld.y.mul(0.5).add(0.7)), vec3(L.unten).mul(6), step(0.6, normalWorld.y).mul(step(length(positionGeometry.xz), 0.0465)));
   S.wasser = new THREE.MeshBasicNodeMaterial({ transparent: true });   // fertig in wasser.js
   return S;

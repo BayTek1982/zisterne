@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { vorbereiten } from './vorbereiten.js';
 import { Fn, pass, vec2, vec3, vec4, mix, smoothstep, length, uniform, screenUV, screenCoordinate, time, interleavedGradientNoise } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { lichtLaden, texturenLaden, stoffeBauen, L } from './stoffe.js';
+import { lichtStimmung, lichtLaden, texturenLaden, stoffeBauen, L } from './stoffe.js';
 import { wasserAnlegen, W } from './wasser.js';
 import { M, bodenhoehe } from './masse.js';
 import { Bau } from './bau.js';
@@ -17,7 +17,7 @@ const fehler = e => { console.error(e); el('meldung').textContent = 'Fehler: ' +
 addEventListener('error', e => fehler(e.error || e)); addEventListener('unhandledrejection', e => { if (e.reason?.name !== 'SecurityError' && e.reason?.name !== 'WrongDocumentError') fehler(e.reason); });
 
 const renderer = new THREE.WebGPURenderer({ antialias: false });
-let schnell = matchMedia('(pointer: coarse)').matches; try { const s = localStorage.getItem('zisterne-schnell'); if (s) schnell = s === '1'; } catch { /* ohne Speicher geht es auch */ }
+let tuerkis = false, schnell = matchMedia('(pointer: coarse)').matches; try { const s = localStorage.getItem('zisterne-schnell'); if (s) schnell = s === '1'; } catch { /* ohne Speicher geht es auch */ }
 const schaerfe = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * (schnell ? 0.7 : 1)); renderer.setSize(innerWidth, innerHeight); }; schaerfe();   // Stufe „Schnell“ (Taste G): halb so viele Bildpunkte
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
 document.body.prepend(renderer.domElement);
@@ -41,7 +41,7 @@ pipeline.outputNode = Fn(() => {
 })();
 
 const ton = new Ton(), laeufer = new Laeufer(), tasten = new Set(); let gesperrt = false, messwerte = false, zieht = false;   // gesperrt = Spiel läuft
-addEventListener('keydown', e => { if (e.code === 'F3') { messwerte = !messwerte; e.preventDefault(); } if (gesperrt && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyM' && !e.repeat) ton.stumm = !ton.stumm; if (e.code === 'KeyG' && !e.repeat) { schnell = !schnell; schaerfe(); try { localStorage.setItem('zisterne-schnell', schnell ? '1' : '0'); } catch { /* egal */ } } tasten.add(e.code); });
+addEventListener('keydown', e => { if (e.code === 'F3') { messwerte = !messwerte; e.preventDefault(); } if (gesperrt && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyM' && !e.repeat) ton.stumm = !ton.stumm; if (e.code === 'KeyF' && !e.repeat) lichtStimmung(tuerkis = !tuerkis); if (e.code === 'KeyG' && !e.repeat) { schnell = !schnell; schaerfe(); try { localStorage.setItem('zisterne-schnell', schnell ? '1' : '0'); } catch { /* egal */ } } tasten.add(e.code); });
 document.addEventListener('visibilitychange', () => { if (ton.fertig) document.hidden ? ton.ctx.suspend() : ton.ctx.resume(); });
 addEventListener('keyup', e => tasten.delete(e.code)); addEventListener('blur', () => tasten.clear());
 const spielen = an => { gesperrt = an; zieht = false; tasten.clear(); el('start').classList.toggle('aus', an); if (!an) el('meldung').textContent = 'Pause. Klicken zum Weitergehen.'; };

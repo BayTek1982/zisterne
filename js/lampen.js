@@ -5,8 +5,13 @@ export const LAMPEN = {
   unten: { ab: 0.95, y: 0.33, achse: n(-0.3, 1, -0.3), rand: 0.2, voll: 0.9 },    // rand/voll: Kosinus, ab dem der Kegel beginnt und ganz hell ist
   oben: { ab: 0.72, y: 6.62, achse: n(0.35, 1, 0.35), rand: 0.12, voll: 0.85 },
 };
-// Die Medusa-Blöcke sind breiter als die Sockel: dort stehen die Wasserlampen weiter außen, dazu strahlen zwei Lampen je Kopf das Gesicht an (4000 K, PDF S. 131)
-export const MEDUSA_LICHT = { ab: 1.42, radius: 0.85, bis: 1.3, x: 0.62, y: 0.34, z: 1.72, ziel: [0, 0.95, 0.75] };
+// Die Medusa-Blöcke sind breiter als die Sockel: dort stehen die Wasserlampen weiter außen, dazu strahlen Strahler an den Zugstangen Köpfe und Becken von oben an (Tekins Fotos 2024)
+export const MEDUSA_LICHT = { ab: 1.42, radius: 0.85, bis: 1.3 };
+// Strahler über dem Becken: Ort (an einer Zugstange), Ziel, Stärke; Orte und Stärken nach Augenmaß (N)
+export const STRAHLER = [
+  { ort: [-7.2, 6.78, -67.7], ziel: [-7.2, 0.8, -65.2], k: 1 }, { ort: [-7.2, 6.78, -62.2], ziel: [-7.2, 0.9, -64.6], k: 0.4 },
+  { ort: [-15.1, 6.85, -64.8], ziel: [-12.3, 0.8, -64.8], k: 1 }, { ort: [-12, 6.78, -62.2], ziel: [-12, 0.9, -64.6], k: 0.4 },
+].map(s => ({ ...s, achse: n(...s.ziel.map((v, i) => v - s.ort[i])) }));
 export const LED_Y = 0.1;   // Lichtleiste am Steg, Höhe über dem Boden (PDF S. 131: auf Höhe der Fußleiste, 4000 K, 15 Lux)
 export const WEICH = 0.02, SCHATTEN_R = 0.35;            // gegen Unendlich direkt an der Lampe; Radius der Säule für den Schatten
 export const GITTER = { zahl: [20, 48, 20], unten: 0.04, oben: 9.65 };   // ein Feld, Säule in der Mitte, x und z wiederholen sich

@@ -9,4 +9,4 @@ export function medusaForm(puffer) {   // Datei: Zahl der Punkte und Ecken, dann
 export async function medusaLaden() {
   return Promise.all(M.medusa.map(async m => { const a = await fetch(`modelle/medusa-${m.datei}.bin`); if (!a.ok) throw new Error('Medusa fehlt: ' + m.datei + '. Bitte werkzeug/medusa.bat starten.'); return medusaForm(await a.arrayBuffer()); }));
 }
-export const medusaNetze = (formen, materialien) => M.medusa.map((m, i) => { const n = new THREE.Mesh(formen[i], materialien['medusa-' + m.datei]); n.name = 'medusa-' + m.datei; n.position.set(saeuleX(m.i), 0, saeuleZ(m.j)); return n; });
+export const medusaNetze = (formen, materialien) => M.medusa.map((m, i) => { const n = new THREE.Mesh(formen[i], materialien['medusa-' + m.datei]); n.name = 'medusa-' + m.datei; n.position.set(saeuleX(m.i), 0, saeuleZ(m.j)); n.rotation.y = m.dreh; return n; });

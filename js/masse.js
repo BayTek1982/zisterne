@@ -17,7 +17,7 @@ export const M = {
   steg: { y: 0.65, dicke: 0.05, gelaender: 1.02 },   // N, nah am Wasser und aus Stahl B
   treppe: { oben: -23, unten: -14.26, z0: 67, stufen: 26, tritt: 0.29, steigung: 0.165, podest: 1.2, absatz: -25,
     gang: { x0: -24.8, x1: -23.2, stufen: 26, tritt: 0.3 } },   // zusammen 52 Stufen B, Aufteilung N
-  medusa: [{ i: 1, j: 0, art: 'seitlich', datei: 'seitlich', schaft: 2.6 }, { i: 2, j: 0, art: 'kopfüber', datei: 'kopfueber', schaft: 2.64 }], medusaBlock: { b: 2.3 },   // echte Scans; Größe aus der Säulendicke gerechnet, Platz: Nordwest-Ecke B, zwei Nachbarsäulen mit je einer normalen daneben B (PDF S. 132), genaue Säulen N
+  medusa: [{ i: 4, j: 0, art: 'seitlich', datei: 'seitlich', schaft: 2.6, dreh: Math.PI }, { i: 3, j: 0, art: 'kopfüber', datei: 'kopfueber', schaft: 2.64, dreh: -Math.PI / 2 }], medusaBlock: { b: 2.3 },   // echte Scans; Größe aus der Säulendicke gerechnet, Platz: Nordwest-Ecke B, zwei Nachbarsäulen B (PDF S. 132); Blickrichtungen B (Tekins Fotos 2024): seitlich zur Rückwand, kopfüber in Verlängerung der Reihe; genaue Säulen aus Fotos und Kapitellplan geschlossen: über dem Kopf kopfüber sitzt ein verziertes Kapitell, zwei schlichte Säulen vor der Trennmauer
   traene: { i: 6, j: 13 },                   // Tränensäule: „ungefähr in der Mitte“ (Reiseführer), genaue Säule N; Muster B (PDF S. 61)
   start: { x: 0, z: 67, gier: 0, nick: 0.03 },
   auge: 1.7, augeGeduckt: 1.0, radius: 0.3,
@@ -28,7 +28,8 @@ const T = M.treppe;
 export const ABSATZ_Y = M.steg.y + T.stufen * T.steigung, GANG_ENDE = WAND_Z + T.gang.stufen * T.gang.tritt, OBEN_Y = ABSATZ_Y + T.gang.stufen * T.steigung;
 const w = 1.2, L1 = -9.6, L2 = 4.8;   // halbe Stegbreite, Mitten der beiden Längsstege (N)
 
-export const BLICK_Z = -63;                   // Kante des Stegs vor den Medusa-Köpfen
+export const BLICK_Z = -63;                   // Kante des Stegs an den Medusa-Köpfen
+export const BECKEN = { x0: -14.25, x1: -5.2, z0: -66.75, z1: BLICK_Z }, RUNDGANG = { x0: -16.0, x1: -3.25, z0: -68.65 };   // Wasserbecken mit beiden Köpfen; der Steg führt ganz herum, innen nur eine Stahlkante (B: Tekins Fotos 2024; Breiten N)
 
 // Begehbare Flächen; was sich berührt, gehört zusammen
 export const FLAECHEN = [
@@ -38,7 +39,10 @@ export const FLAECHEN = [
   { name: 'Steg', x0: L2 - w, x1: L2 + w, z0: BLICK_Z, z1: 68.2 },
   { name: 'Steg', x0: L1 - w, x1: L2 + w, z0: 19.2 - w, z1: 19.2 + w },
   { name: 'Steg', x0: L1 - w, x1: L2 + w, z0: -20.4, z1: -18 },
-  { name: 'Steg', x0: -23.2, x1: L2 + w, z0: BLICK_Z, z1: -60.9 },
+  { name: 'Steg', x0: RUNDGANG.x0, x1: L2 + w, z0: BLICK_Z, z1: -60.9 },
+  { name: 'Steg', x0: RUNDGANG.x0, x1: BECKEN.x0, z0: RUNDGANG.z0, z1: -60.9 },
+  { name: 'Steg', x0: BECKEN.x1, x1: RUNDGANG.x1, z0: RUNDGANG.z0, z1: -60.9 },
+  { name: 'Steg', x0: RUNDGANG.x0, x1: RUNDGANG.x1, z0: RUNDGANG.z0, z1: BECKEN.z0 },
   { name: 'Treppe', x0: T.absatz, x1: T.unten, z0: T.z0, z1: WAND_Z },
   { name: 'Gang', x0: T.gang.x0, x1: T.gang.x1, z0: WAND_Z, z1: GANG_ENDE },
 ];
@@ -61,7 +65,7 @@ export function bodenhoehe(x, z) {
 export const UMRISS = (() => {
   const xs = [...new Set(FLAECHEN.flatMap(f => [f.x0, f.x1]))].sort((a, b) => a - b), zs = [...new Set(FLAECHEN.flatMap(f => [f.z0, f.z1]))].sort((a, b) => a - b);
   const drin = (a, b) => a >= 0 && b >= 0 && a < xs.length - 1 && b < zs.length - 1 && aufFlaeche((xs[a] + xs[a + 1]) / 2, (zs[b] + zs[b + 1]) / 2), l = [];
-  const art = (x, z) => z > WAND_Z - 0.01 ? (z > GANG_ENDE - 0.01 ? 'Tür' : 'Wand') : 'Geländer';
+  const art = (x, z) => z > WAND_Z - 0.01 ? (z > GANG_ENDE - 0.01 ? 'Tür' : 'Wand') : z < RUNDGANG.z0 + 0.01 || x > BECKEN.x0 - 0.01 && x < BECKEN.x1 + 0.01 && z > BECKEN.z0 - 0.01 && z < BECKEN.z1 + 0.01 ? 'Kante' : 'Geländer';   // Kante: Stahlrand ohne Geländer
   for (let a = 0; a < xs.length; a++) for (let b = 0, von = null, seite = 0; b < zs.length; b++) {   // Kanten längs z
     const l0 = drin(a - 1, b), r0 = drin(a, b), s = l0 === r0 ? 0 : r0 ? 1 : -1;
     if (von !== null && (s !== seite || zs[b] === WAND_Z)) { l.push({ x0: xs[a], x1: xs[a], z0: von, z1: zs[b], nx: seite, nz: 0, art: art(xs[a], (von + zs[b]) / 2) }); von = null; }
@@ -69,7 +73,7 @@ export const UMRISS = (() => {
   }
   for (let b = 0; b < zs.length; b++) for (let a = 0, von = null, seite = 0; a < xs.length; a++) {   // Kanten längs x
     const u0 = drin(a, b - 1), o0 = drin(a, b), s = u0 === o0 ? 0 : o0 ? 1 : -1;
-    if (von !== null && (s !== seite || xs[a] === T.unten)) { l.push({ x0: von, x1: xs[a], z0: zs[b], z1: zs[b], nx: 0, nz: seite, art: art(0, zs[b]) }); von = null; }
+    if (von !== null && (s !== seite || xs[a] === T.unten)) { l.push({ x0: von, x1: xs[a], z0: zs[b], z1: zs[b], nx: 0, nz: seite, art: art((von + xs[a]) / 2, zs[b]) }); von = null; }
     if (s && von === null) { von = xs[a]; seite = s; }
   }
   return l;
