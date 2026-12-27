@@ -17,7 +17,7 @@ const fehler = e => { console.error(e); el('meldung').textContent = 'Fehler: ' +
 addEventListener('error', e => fehler(e.error || e)); addEventListener('unhandledrejection', e => { if (e.reason?.name !== 'SecurityError' && e.reason?.name !== 'WrongDocumentError') fehler(e.reason); });
 
 const renderer = new THREE.WebGPURenderer({ antialias: false });
-let schnell = false; try { schnell = localStorage.getItem('zisterne-schnell') === '1'; } catch { /* ohne Speicher geht es auch */ }
+let schnell = matchMedia('(pointer: coarse)').matches; try { const s = localStorage.getItem('zisterne-schnell'); if (s) schnell = s === '1'; } catch { /* ohne Speicher geht es auch */ }
 const schaerfe = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * (schnell ? 0.7 : 1)); renderer.setSize(innerWidth, innerHeight); }; schaerfe();   // Stufe „Schnell“ (Taste G): halb so viele Bildpunkte
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
 document.body.prepend(renderer.domElement);

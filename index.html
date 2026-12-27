@@ -6,6 +6,19 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0c0b09">
 <title>Zisterne</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="description" content="Die versunkene Zisterne von Istanbul – in 3D zum Durchlaufen.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="Zisterne">
+<meta property="og:description" content="Die versunkene Zisterne von Istanbul – in 3D zum Durchlaufen.">
+<meta property="og:url" content="https://zisterne.kompassapps.de/">
+<meta property="og:image" content="https://zisterne.kompassapps.de/vorschau.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0b09; color: #f3ead6; font-family: Georgia, "Times New Roman", serif; user-select: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -13,10 +26,11 @@
   #start h1 { font-weight: 400; font-size: clamp(38px, 6vw, 84px); margin: 0 0 .15em; }
   #start p { margin: .3em 0; font-size: 19px; color: #e2d3b2; }
   #start .tasten { font: 15px/1.8 "Segoe UI", sans-serif; color: #cfc3a8; margin-top: 1.6em; }
-  #start small { display: block; margin-top: 1.4em; font-size: 12px; opacity: .8; } #start a { color: inherit; }
+  #start small { display: block; margin-top: 1.4em; padding-right: 20px; font: 12px/1.6 "Segoe UI", sans-serif; opacity: .8; } #start a { color: inherit; }
   #start b { color: #ffd592; font-weight: 600; }
   #info { position: fixed; left: 18px; bottom: 14px; font: 14px "Segoe UI", sans-serif; color: #f3ead6; text-shadow: 0 0 4px #000, 0 1px 2px #000; display: none; white-space: pre; }
   .aus { display: none !important; }
+  @media (orientation: portrait) and (pointer: coarse) { .kz-zurueck.frei { left: 12px !important; transform: none !important; min-height: 44px !important; top: calc(12px + env(safe-area-inset-top)) !important; } }   /* hochkant-zurueck: nicht über den Knöpfen rechts */
 </style>
 <script type="importmap">
 { "imports": {
@@ -29,9 +43,12 @@
 </head>
 <body>
 <div id="start"><h1>Zisterne</h1><p id="meldung">Die Zisterne wird aufgebaut …</p>
-<div class="tasten"><b>W A S D</b> gehen &nbsp; <b>Maus</b> umsehen &nbsp; <b>Umschalt</b> rennen<br><b>C</b> ducken &nbsp; <b>Leertaste</b> springen &nbsp; <b>M</b> Ton an/aus &nbsp; <b>G</b> schnell/scharf &nbsp; <b>Esc</b> Pause &nbsp; <b>F3</b> Messwerte<br><small>Medusa-Köpfe: 3D-Scans von <a href="https://sketchfab.com/svtavernier" target="_blank" rel="noopener" onclick="event.stopPropagation()">Tavernier Amaury</a> (Sketchfab), bearbeitet, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.de" target="_blank" rel="noopener" onclick="event.stopPropagation()">CC BY-NC-SA 4.0</a> · <a href="quellen.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">Quellen</a></small></div></div>
-<script>if (!navigator.gpu || matchMedia("(pointer: coarse)").matches) document.getElementById("meldung").insertAdjacentHTML("afterend", "<p id=hinweis><b>Hinweis:</b> Die Zisterne braucht einen PC mit Tastatur und Maus und den Browser Chrome oder Edge.</p>");</script>
+<div class="tasten"><b>W A S D</b> gehen &nbsp; <b>Maus</b> umsehen &nbsp; <b>Umschalt</b> rennen<br><b>C</b> ducken &nbsp; <b>Leertaste</b> springen &nbsp; <b>M</b> Ton an/aus &nbsp; <b>G</b> schnell/scharf &nbsp; <b>Esc</b> Pause &nbsp; <b>F3</b> Messwerte</div>
+<small>Medusa-Köpfe: 3D-Scans von <a href="https://sketchfab.com/svtavernier" target="_blank" rel="noopener" onclick="event.stopPropagation()">Tavernier Amaury</a> (Sketchfab), bearbeitet, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.de" target="_blank" rel="noopener" onclick="event.stopPropagation()">CC BY-NC-SA 4.0</a> · <a href="quellen.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">Quellen</a></small></div>
+<script>if (!navigator.gpu) document.getElementById("meldung").insertAdjacentHTML("afterend", "<p id=hinweis><b>Hinweis:</b> Dieser Browser kann die Zisterne vielleicht nicht zeigen. Am besten klappt es mit Chrome oder Edge.</p>");</script>
 <div id="info"></div>
+<script src="handy.js" data-tasten="KeyG:Grafik,KeyM:Ton"></script>
 <script type="module" src="js/main.js"></script>
+<script src="kompass-start.js" data-ziel="frei"></script>
 </body>
 </html>

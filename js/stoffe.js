@@ -24,10 +24,13 @@ export async function lichtLaden() {
 }
 
 const GROESSE = { schaft: 2.4, ziegel: 2.8, putz: 3, bruchstein: 3, marmor: 2.4, boden: 3.2 };   // Meter je Kachel
+const HANDY = matchMedia('(pointer: coarse)').matches;
 export async function texturenLaden() {
   const T = {}, hol = async (datei, farbe) => {
     const kopf = datei.startsWith('medusa'), a = await fetch((kopf ? 'modelle/' : 'texturen/') + datei + '.webp'); if (!a.ok) throw new Error('Oberfläche fehlt: ' + datei + '. Bitte ' + (kopf ? 'werkzeug/medusa.bat' : 'python werkzeug/texturen.py') + ' starten.');
-    const t = T[datei] = new THREE.Texture(await createImageBitmap(await a.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' })); t.flipY = false;
+    const wie = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; let b = await createImageBitmap(await a.blob(), { ...wie, imageOrientation: 'flipY' });
+    if (HANDY && b.width > 512) { const k = await createImageBitmap(b, { ...wie, resizeWidth: b.width / 2, resizeHeight: b.height / 2, resizeQuality: 'high' }); b.close(); b = k; }   // Handy: halbe Kantenlänge, sonst reicht der Grafikspeicher nicht
+    const t = T[datei] = new THREE.Texture(b); t.flipY = false;
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = farbe ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true;
   };
   await Promise.all([hol('fleck'), hol('rau-n'), hol('kapitell-n'), hol('traene-n'), ...Object.keys(GROESSE).flatMap(n => [hol(n + '-f', true), hol(n + '-n')]), ...M.medusa.flatMap(m => [hol('medusa-' + m.datei + '-f', true), hol('medusa-' + m.datei + '-n')])]); return T;
